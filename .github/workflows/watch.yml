@@ -1,0 +1,41 @@
+name: Watch GGR124 tutorials
+
+on:
+  schedule:
+    - cron: "7 * * * *"      # every hour at :07 (UTC)
+  workflow_dispatch:          # lets you run it manually from the Actions tab
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          pip install playwright certifi
+          python -m playwright install --with-deps chromium
+
+      - name: Restore last seen seat counts
+        uses: actions/cache/restore@v4
+        with:
+          path: ttb_watch_state.json
+          key: ttb-state-${{ github.run_id }}
+          restore-keys: ttb-state-
+
+      - name: Check Timetable Builder
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python ttb_watch.py --once
+
+      - name: Save seat counts
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ttb_watch_state.json
+          key: ttb-state-${{ github.run_id }}
